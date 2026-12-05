@@ -34,10 +34,11 @@ enum FilterScript {
   const MSG = 'display:block;padding:48px 24px;text-align:center;color:#8e8e8e;font:15px -apple-system,system-ui,sans-serif;';
   const CSS = `
 /* ---------- Instagram ---------- */
-html[data-fokus~="igReels"] a[href*="/reels"],
-html[data-fokus~="igReels"] a:has(svg[aria-label="Reels"]),
-html[data-fokus~="igReels"] [role="link"]:has(svg[aria-label="Reels"]),
-html[data-fokus~="igReels"] [role="tab"]:has(svg[aria-label="Reels"]) { display: none !important; }
+/* Reels-fliken och profilernas Reels-flik, men inte reels som skickats i DM */
+html[data-fokus~="igReels"] a[href$="/reels/"],
+html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) a:has(svg[aria-label="Reels"]),
+html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) [role="link"]:has(svg[aria-label="Reels"]),
+html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) [role="tab"]:has(svg[aria-label="Reels"]) { display: none !important; }
 
 html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/p/"],
 html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/reel/"] { display: none !important; }
@@ -81,12 +82,15 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
     root().appendChild(s);
   }
 
+  // En enskild reel: /reel/ID eller /reels/ID (men inte flödet /reels/)
+  const isReel = (p) => /^\/reels?\/[^/]+/.test(p);
+
   function pageType() {
     const p = location.pathname;
     if (IG) {
       if (p === '/') return 'ig-home';
       if (p.startsWith('/explore/search')) return 'ig-search';
-      if (p.startsWith('/reel/')) return 'ig-reel';
+      if (isReel(p)) return 'ig-reel';
       if (p.startsWith('/direct')) return 'ig-dm';
       return 'ig-other';
     }
@@ -178,10 +182,11 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
       if (c.igFollowing && p === '/' && !/[?&]variant=/.test(location.search)) {
         return go('/?variant=following');
       }
-      if (c.igReels && p.startsWith('/reels')) return go('/');
+      // Reels-flödet spärras. En enskild reel (från en vän) är okej.
+      if (c.igReels && (p === '/reels' || p === '/reels/')) return go('/');
       if (c.igExplore && (p === '/explore' || p === '/explore/')) return go('/explore/search/');
       // Swipe från en reel till nästa: hoppa tillbaka.
-      if (c.igSingleReel && p.startsWith('/reel/') && prev.startsWith('/reel/') && prev !== p) {
+      if (c.igSingleReel && isReel(p) && isReel(prev) && prev !== p) {
         bouncing = true;
         lastPath = prev;
         toast('En reel i taget 🙂');

@@ -147,7 +147,7 @@ enum Blocklist {
         let host = url.host ?? ""
         let p = url.path
         if host.hasSuffix("instagram.com") {
-            if f.igReels && p.hasPrefix("/reels") { return true }
+            if f.igReels && (p == "/reels" || p == "/reels/") { return true } // en enskild reel är okej
             if f.igExplore && (p == "/explore" || p == "/explore/") { return true }
         }
         if host.hasSuffix("youtube.com") && f.ytShorts && p.hasPrefix("/shorts/") { return true }
