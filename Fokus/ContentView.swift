@@ -366,11 +366,13 @@ struct SettingsView: View {
 
                 Section("Instagram") {
                     Toggle("Dölj Reels", isOn: $settings.filters.igReels)
+                    Toggle("Bara de jag följer (inte För dig)", isOn: $settings.filters.igFollowing)
                     Toggle("En reel i taget (ingen swipe)", isOn: $settings.filters.igSingleReel)
                     Toggle("Explore blir bara sök", isOn: $settings.filters.igExplore)
                     Toggle("Dölj sponsrat och föreslaget", isOn: $settings.filters.igSuggested)
                     Toggle("Dölj stories", isOn: $settings.filters.igStories)
                     Toggle("Dölj hela flödet (DM-läge)", isOn: $settings.filters.igFeed)
+                    Toggle("Dölj \"Använd appen\"-bannern", isOn: $settings.filters.igAppBanner)
                 }
 
                 Section("YouTube") {

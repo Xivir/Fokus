@@ -48,7 +48,7 @@ enum Site: String, CaseIterable, Identifiable {
     func activeFilters(_ f: Filters) -> Int {
         switch self {
         case .instagram:
-            return [f.igReels, f.igExplore, f.igFeed, f.igStories, f.igSuggested, f.igSingleReel].filter { $0 }.count
+            return [f.igReels, f.igExplore, f.igFeed, f.igStories, f.igSuggested, f.igSingleReel, f.igFollowing].filter { $0 }.count
         case .youtube:
             return [f.ytShorts, f.ytHome, f.ytRelated, f.ytComments].filter { $0 }.count
         }
@@ -100,6 +100,8 @@ struct Filters: Codable, Equatable {
     var igFeed = false
     var igStories = false
     var igSuggested = true
+    var igFollowing = true
+    var igAppBanner = true
     var igSingleReel = true
     var ytShorts = true
     var ytHome = true

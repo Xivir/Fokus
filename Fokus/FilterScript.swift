@@ -21,6 +21,8 @@ enum FilterScript {
     igFeed: false,       // dölj hela hemflödet (DM-läge)
     igStories: false,    // dölj stories-raden
     igSuggested: true,   // dölj sponsrade och föreslagna inlägg
+    igFollowing: true,   // visa "Följer" (bara de du följer) i stället för "För dig"
+    igAppBanner: true,   // dölj "Använd appen"-bannern
     igSingleReel: true,  // en reel som skickats till dig går att se, men inte swipea vidare
     ytShorts: true,      // dölj Shorts och gör om Shorts-länkar till vanliga videor
     ytHome: true,        // dölj YouTubes startflöde (rekommendationer)
@@ -32,7 +34,10 @@ enum FilterScript {
   const MSG = 'display:block;padding:48px 24px;text-align:center;color:#8e8e8e;font:15px -apple-system,system-ui,sans-serif;';
   const CSS = `
 /* ---------- Instagram ---------- */
-html[data-fokus~="igReels"] a[href^="/reels"] { display: none !important; }
+html[data-fokus~="igReels"] a[href*="/reels"],
+html[data-fokus~="igReels"] a:has(svg[aria-label="Reels"]),
+html[data-fokus~="igReels"] [role="link"]:has(svg[aria-label="Reels"]),
+html[data-fokus~="igReels"] [role="tab"]:has(svg[aria-label="Reels"]) { display: none !important; }
 
 html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/p/"],
 html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/reel/"] { display: none !important; }
@@ -115,8 +120,33 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
   // Sponsrade och föreslagna inlägg i Instagram-flödet känns igen på etiketten.
   const LABELS = /^(sponsored|sponsrad|sponsrat|suggested for you|suggested posts|suggested reels|föreslaget för dig|föreslagna inlägg|föreslagna reels)$/i;
 
+  // "Använd appen"-bannern: dölj den minsta rutan runt texten, aldrig menyraden.
+  const BANNER = /^(använd appen|öppna appen|hämta appen|use the app|open app|open in app|get the app)$/i;
+  let lastBannerSweep = 0;
+  function hideBanners() {
+    const now = Date.now();
+    if (now - lastBannerSweep < 800) return;
+    lastBannerSweep = now;
+    document.querySelectorAll('a, button, span, [role="button"]').forEach((el) => {
+      if (el.childElementCount > 1 || el.closest('[data-fokus-hidden]')) return;
+      const t = (el.textContent || '').trim();
+      if (t.length > 24 || !BANNER.test(t)) return;
+      let box = el;
+      for (let i = 0; i < 5; i++) {
+        const p = box.parentElement;
+        if (!p || p === document.body || p.tagName === 'MAIN' || p.tagName === 'NAV') break;
+        if (p.querySelector('a[href="/"], a[href^="/direct"], nav')) break;
+        if (p.getBoundingClientRect().height > 140) break;
+        box = p;
+      }
+      box.setAttribute('data-fokus-hidden', '');
+      box.style.setProperty('display', 'none', 'important');
+    });
+  }
+
   function sweep() {
     const c = cfg();
+    if (IG && c.igAppBanner) hideBanners();
     if (!(IG && c.igSuggested && pageType() === 'ig-home')) return;
     document.querySelectorAll('main article:not([data-fokus-hidden])').forEach((a) => {
       for (const el of a.querySelectorAll('span, a')) {
@@ -144,6 +174,10 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
     const c = cfg();
 
     if (IG) {
+      // Startsidan: visa bara de du följer
+      if (c.igFollowing && p === '/' && !/[?&]variant=/.test(location.search)) {
+        return go('/?variant=following');
+      }
       if (c.igReels && p.startsWith('/reels')) return go('/');
       if (c.igExplore && (p === '/explore' || p === '/explore/')) return go('/explore/search/');
       // Swipe från en reel till nästa: hoppa tillbaka.
@@ -186,6 +220,13 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
 
   apply();
   onNav();
+
+  // Kort bekräftelse att skriptet körs.
+  if (window.top === window) {
+    const hello = () => toast('Fokus är på ✓');
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hello);
+    else hello();
+  }
 })();
 """#
 }
