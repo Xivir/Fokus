@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Fokus – utan Reels & Shorts
 // @description  Döljer Reels, Shorts, Explore och föreslaget innehåll på Instagram och YouTube.
-// @version      1.2
+// @version      1.3
 // @match        *://*.instagram.com/*
 // @match        *://*.youtube.com/*
 // @run-at       document-start
-// @inject-into  page
+// @inject-into  content
+// @grant        GM.addStyle
 // ==/UserScript==
 
 // Ändra true/false här för att välja vad som döljs.
@@ -27,6 +28,10 @@ window.__FOKUS = {
 // Fokus – döljer Reels, Shorts, Explore och föreslaget innehåll
 // på instagram.com och m.youtube.com. Samma skript används av iOS-appen
 // (via FilterScript.swift) och av Userscripts-versionen i Safari.
+//
+// Instagram har en strikt säkerhetsregel (CSP) som stoppar inlagda <style>- och
+// <script>-taggar. Därför döljer skriptet saker direkt med element.style,
+// och upptäcker sidbyten genom att titta på adressen, vilket fungerar överallt.
 (() => {
   'use strict';
   if (window.__fokusLoaded) return;
@@ -37,10 +42,10 @@ window.__FOKUS = {
   const YT = /(^|\.)youtube\.com$/.test(host);
   if (!IG && !YT) return;
 
-  // Standardval. Appen skickar in egna värden via window.__FOKUS.
+  // Standardval. Appen och Userscripts-versionen kan skicka in egna via window.__FOKUS.
   const DEFAULTS = {
-    igReels: true,       // dölj Reels-fliken och stoppa /reels/
-    igExplore: true,     // Explore-sidan blir bara sök, utan rutnät
+    igReels: true,       // dölj Reels-fliken och stoppa Reels-flödet
+    igExplore: true,     // Explore blir bara sök, utan rutnät
     igFeed: false,       // dölj hela hemflödet (DM-läge)
     igStories: false,    // dölj stories-raden
     igSuggested: true,   // dölj sponsrade och föreslagna inlägg
@@ -53,57 +58,6 @@ window.__FOKUS = {
     ytComments: false,   // dölj kommentarer
   };
   const cfg = () => Object.assign({}, DEFAULTS, window.__FOKUS || {});
-
-  const MSG = 'display:block;padding:48px 24px;text-align:center;color:#8e8e8e;font:15px -apple-system,system-ui,sans-serif;';
-  const CSS = `
-/* ---------- Instagram ---------- */
-/* Reels-fliken och profilernas Reels-flik, men inte reels som skickats i DM */
-html[data-fokus~="igReels"] a[href$="/reels/"],
-html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) a:has(svg[aria-label="Reels"]),
-html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) [role="link"]:has(svg[aria-label="Reels"]),
-html[data-fokus~="igReels"]:not([data-fokus-page="ig-dm"]) [role="tab"]:has(svg[aria-label="Reels"]) { display: none !important; }
-
-html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/p/"],
-html[data-fokus~="igExplore"][data-fokus-page="ig-search"] main a[href^="/reel/"] { display: none !important; }
-
-html[data-fokus~="igFeed"][data-fokus-page="ig-home"] main article { display: none !important; }
-html[data-fokus~="igFeed"][data-fokus-page="ig-home"] main::after { content: "Flödet är dolt. Kolla dina DM eller sök upp någon."; ${MSG} }
-
-html[data-fokus~="igStories"][data-fokus-page="ig-home"] main ul:has(canvas) { display: none !important; }
-
-/* ---------- YouTube (mobil) ---------- */
-html[data-fokus~="ytShorts"] ytm-reel-shelf-renderer,
-html[data-fokus~="ytShorts"] ytm-shorts-lockup-view-model,
-html[data-fokus~="ytShorts"] ytm-shorts-lockup-view-model-v2,
-html[data-fokus~="ytShorts"] ytm-rich-section-renderer:has(ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
-html[data-fokus~="ytShorts"] ytm-pivot-bar-item-renderer:has(.pivot-shorts),
-html[data-fokus~="ytShorts"] ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
-html[data-fokus~="ytShorts"] ytm-rich-item-renderer:has(a[href^="/shorts/"]),
-html[data-fokus~="ytShorts"] a[href^="/shorts/"] { display: none !important; }
-
-html[data-fokus~="ytHome"][data-fokus-page="yt-home"] ytm-browse ytm-rich-grid-renderer,
-html[data-fokus~="ytHome"][data-fokus-page="yt-home"] ytm-browse ytm-section-list-renderer,
-html[data-fokus~="ytHome"][data-fokus-page="yt-home"] ytm-browse ytm-feed-filter-chip-bar-renderer { display: none !important; }
-html[data-fokus~="ytHome"][data-fokus-page="yt-home"] ytm-browse::before { content: "Startflödet är dolt. Sök efter det du vill se."; ${MSG} }
-
-html[data-fokus~="ytRelated"][data-fokus-page="yt-watch"] ytm-item-section-renderer[section-identifier="related-items"],
-html[data-fokus~="ytRelated"][data-fokus-page="yt-watch"] ytm-watch-next-secondary-results-renderer,
-html[data-fokus~="ytRelated"][data-fokus-page="yt-watch"] ytm-autonav-toggle-button-container { display: none !important; }
-
-html[data-fokus~="ytComments"] ytm-comments-entry-point-header-renderer,
-html[data-fokus~="ytComments"] ytm-comment-section-renderer,
-html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target-id*="comment"] { display: none !important; }
-`;
-
-  const root = () => document.documentElement;
-
-  function ensureStyle() {
-    if (!root() || document.getElementById('fokus-css')) return;
-    const s = document.createElement('style');
-    s.id = 'fokus-css';
-    s.textContent = CSS;
-    root().appendChild(s);
-  }
 
   // En enskild reel: /reel/ID eller /reels/ID (men inte flödet /reels/)
   const isReel = (p) => /^\/reels?\/[^/]+/.test(p);
@@ -122,30 +76,83 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
     return 'yt-other';
   }
 
-  function setAttr(name, value) {
-    const r = root();
-    if (r && r.getAttribute(name) !== value) r.setAttribute(name, value);
+  // ---------- Vad som döljs ----------
+  // flag: inställningen, page: bara på den sidtypen, notPage: inte på den sidtypen.
+  const REELS_ICON = 'svg[aria-label="Reels"]';
+  const RULES = [
+    // Instagram
+    { flag: 'igReels', sel: 'a[href$="/reels/"]' },
+    { flag: 'igReels', notPage: 'ig-dm', sel: `a:has(${REELS_ICON}), [role="link"]:has(${REELS_ICON}), [role="tab"]:has(${REELS_ICON})` },
+    { flag: 'igExplore', page: 'ig-search', sel: 'main a[href^="/p/"], main a[href^="/reel/"]' },
+    { flag: 'igFeed', page: 'ig-home', sel: 'main article' },
+    { flag: 'igStories', page: 'ig-home', sel: 'main ul:has(canvas)' },
+    // YouTube (mobil)
+    { flag: 'ytShorts', sel: [
+      'ytm-reel-shelf-renderer', 'ytm-shorts-lockup-view-model', 'ytm-shorts-lockup-view-model-v2',
+      'ytm-rich-section-renderer:has(ytm-reel-shelf-renderer, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2)',
+      'ytm-pivot-bar-item-renderer:has(.pivot-shorts)',
+      'ytm-video-with-context-renderer:has(a[href^="/shorts/"])', 'ytm-rich-item-renderer:has(a[href^="/shorts/"])',
+      'a[href^="/shorts/"]',
+    ].join(', ') },
+    { flag: 'ytHome', page: 'yt-home', sel: 'ytm-browse ytm-rich-grid-renderer, ytm-browse ytm-section-list-renderer, ytm-browse ytm-feed-filter-chip-bar-renderer' },
+    { flag: 'ytRelated', page: 'yt-watch', sel: 'ytm-item-section-renderer[section-identifier="related-items"], ytm-watch-next-secondary-results-renderer, ytm-autonav-toggle-button-container' },
+    { flag: 'ytComments', sel: 'ytm-comments-entry-point-header-renderer, ytm-comment-section-renderer, ytm-engagement-panel-section-list-renderer[target-id*="comment"]' },
+  ];
+
+  const ruleActive = (r, c, page) =>
+    c[r.flag] && (!r.page || r.page === page) && (!r.notPage || r.notPage !== page);
+
+  function hide(el) {
+    if (el.hasAttribute('data-fokus-hidden')) return;
+    el.setAttribute('data-fokus-hidden', '');
+    el.style.setProperty('display', 'none', 'important');
   }
 
-  function apply() {
+  // Snabb väg: en stilmall, om sidan tillåter det (förhindrar att saker blinkar till).
+  function ensureStyle() {
+    if (document.getElementById('fokus-css') || !document.documentElement) return;
     const c = cfg();
-    setAttr('data-fokus', Object.keys(DEFAULTS).filter((k) => c[k]).join(' '));
-    setAttr('data-fokus-page', pageType());
-    ensureStyle();
+    const css = RULES.map((r) => {
+      if (!c[r.flag]) return '';
+      const pre = 'html' + (r.page ? `[data-fokus-page="${r.page}"]` : '') +
+        (r.notPage ? `:not([data-fokus-page="${r.notPage}"])` : '');
+      return r.sel.split(/,(?![^(]*\))/).map((s) => `${pre} ${s.trim()}`).join(',\n') + ' { display: none !important; }';
+    }).filter(Boolean).join('\n');
+    if (typeof GM !== 'undefined' && GM.addStyle) {
+      try { GM.addStyle(css); } catch (e) { /* ignoreras */ }
+    }
+    const s = document.createElement('style');
+    s.id = 'fokus-css';
+    s.textContent = css;
+    document.documentElement.appendChild(s);
   }
 
-  function toast(text) {
-    const t = document.createElement('div');
-    t.textContent = text;
-    t.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);' +
-      'background:rgba(0,0,0,.85);color:#fff;padding:10px 16px;border-radius:20px;' +
-      'font:14px -apple-system,system-ui,sans-serif;z-index:2147483647;pointer-events:none';
-    (document.body || root()).appendChild(t);
-    setTimeout(() => t.remove(), 1800);
+  function setPageAttr() {
+    const r = document.documentElement;
+    const v = pageType();
+    if (r && r.getAttribute('data-fokus-page') !== v) r.setAttribute('data-fokus-page', v);
   }
 
-  // Sponsrade och föreslagna inlägg i Instagram-flödet känns igen på etiketten.
-  const LABELS = /^(sponsored|sponsrad|sponsrat|suggested for you|suggested posts|suggested reels|föreslaget för dig|föreslagna inlägg|föreslagna reels)$/i;
+  // Säker väg: dölj varje träff direkt med element.style. Fungerar även med CSP.
+  function hideByRules() {
+    const c = cfg();
+    const page = pageType();
+    for (const r of RULES) {
+      if (!ruleActive(r, c, page)) continue;
+      try { document.querySelectorAll(r.sel).forEach(hide); } catch (e) { /* okänd selektor */ }
+    }
+  }
+
+  function message(id, text, parentSel) {
+    if (document.getElementById(id)) return;
+    const parent = document.querySelector(parentSel);
+    if (!parent) return;
+    const d = document.createElement('div');
+    d.id = id;
+    d.textContent = text;
+    d.style.cssText = 'padding:48px 24px;text-align:center;color:#8e8e8e;font:15px -apple-system,system-ui,sans-serif';
+    parent.prepend(d);
+  }
 
   // "Använd appen"-bannern: dölj den minsta rutan runt texten, aldrig menyraden.
   const BANNER = /^(använd appen|öppna appen|hämta appen|use the app|open app|open in app|get the app)$/i;
@@ -166,37 +173,61 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
         if (p.getBoundingClientRect().height > 140) break;
         box = p;
       }
-      box.setAttribute('data-fokus-hidden', '');
-      box.style.setProperty('display', 'none', 'important');
+      hide(box);
+    });
+  }
+
+  // Safaris egen "Öppna i appen"-banner styrs av en meta-tagg.
+  function removeSmartBanner() {
+    document.querySelectorAll('meta[name="apple-itunes-app"]').forEach((m) => m.remove());
+  }
+
+  // Sponsrade och föreslagna inlägg i Instagram-flödet känns igen på etiketten.
+  const LABELS = /^(sponsored|sponsrad|sponsrat|suggested for you|suggested posts|suggested reels|föreslaget för dig|föreslagna inlägg|föreslagna reels)$/i;
+  function hideSuggested() {
+    document.querySelectorAll('main article:not([data-fokus-hidden])').forEach((a) => {
+      for (const el of a.querySelectorAll('span, a')) {
+        if (el.childElementCount === 0 && LABELS.test(el.textContent.trim())) { hide(a); break; }
+      }
     });
   }
 
   function sweep() {
     const c = cfg();
-    if (IG && c.igAppBanner) hideBanners();
-    if (!(IG && c.igSuggested && pageType() === 'ig-home')) return;
-    document.querySelectorAll('main article:not([data-fokus-hidden])').forEach((a) => {
-      for (const el of a.querySelectorAll('span, a')) {
-        if (el.childElementCount === 0 && LABELS.test(el.textContent.trim())) {
-          a.setAttribute('data-fokus-hidden', '');
-          a.style.setProperty('display', 'none', 'important');
-          break;
-        }
-      }
-    });
+    const page = pageType();
+    setPageAttr();
+    ensureStyle();
+    hideByRules();
+    if (IG) {
+      if (c.igAppBanner) { hideBanners(); removeSmartBanner(); }
+      if (c.igSuggested && page === 'ig-home') hideSuggested();
+      if (c.igFeed && page === 'ig-home') message('fokus-msg', 'Flödet är dolt. Kolla dina DM eller sök upp någon.', 'main');
+    }
+    if (YT && c.ytHome && page === 'yt-home') message('fokus-msg', 'Startflödet är dolt. Sök efter det du vill se.', 'ytm-browse');
   }
 
-  // ---------- Spärrar vid navigering ----------
+  function toast(text) {
+    const t = document.createElement('div');
+    t.textContent = text;
+    t.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);' +
+      'background:rgba(0,0,0,.85);color:#fff;padding:10px 16px;border-radius:20px;' +
+      'font:14px -apple-system,system-ui,sans-serif;z-index:2147483647;pointer-events:none';
+    (document.body || document.documentElement).appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+
+  // ---------- Spärrar vid sidbyte ----------
   let lastPath = location.pathname;
+  let lastHref = location.href;
   let bouncing = false;
 
   function go(path) { location.replace(path); }
 
   function onNav() {
+    lastHref = location.href;
     const prev = lastPath;
     const p = location.pathname;
     lastPath = p;
-    apply();
     if (bouncing) { bouncing = false; return; }
     const c = cfg();
 
@@ -221,32 +252,37 @@ html[data-fokus~="ytComments"] ytm-engagement-panel-section-list-renderer[target
       const id = p.split('/')[2];
       return go(id ? '/watch?v=' + id : '/');
     }
+    sweep();
   }
 
-  // Instagram och YouTube byter sida utan omladdning, så vi lyssnar på historiken.
-  for (const m of ['pushState', 'replaceState']) {
-    const orig = history[m];
-    history[m] = function (...args) {
-      const r = orig.apply(this, args);
-      queueMicrotask(onNav);
-      return r;
-    };
-  }
-  addEventListener('popstate', onNav);
+  // Instagram och YouTube byter sida utan omladdning. Vi tittar på adressen
+  // flera gånger i sekunden (fungerar i alla miljöer) och lyssnar på historiken
+  // när det går (snabbare i appen).
+  setInterval(() => { if (location.href !== lastHref) onNav(); }, 200);
+  addEventListener('popstate', () => setTimeout(() => { if (location.href !== lastHref) onNav(); }, 0));
+  try {
+    for (const m of ['pushState', 'replaceState']) {
+      const orig = history[m];
+      history[m] = function (...args) {
+        const r = orig.apply(this, args);
+        setTimeout(() => { if (location.href !== lastHref) onNav(); }, 0);
+        return r;
+      };
+    }
+  } catch (e) { /* i en isolerad tilläggsmiljö når vi inte sidans historik – adresskollen räcker */ }
 
   let queued = false;
   function schedule() {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; apply(); sweep(); });
+    requestAnimationFrame(() => { queued = false; sweep(); });
   }
   new MutationObserver(schedule).observe(document, { childList: true, subtree: true });
   document.addEventListener('DOMContentLoaded', schedule);
 
   // Appen anropar denna när du ändrar inställningar.
-  window.__fokusApply = () => { apply(); onNav(); sweep(); };
+  window.__fokusApply = () => location.reload();
 
-  apply();
   onNav();
 
   // Kort bekräftelse att skriptet körs.
