@@ -1,0 +1,52 @@
+name: Bygg Fokus
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installera XcodeGen
+        run: brew install xcodegen
+
+      - name: Skapa Xcode-projekt
+        run: xcodegen generate
+
+      - name: Bygg appen (osignerad)
+        run: |
+          set -o pipefail
+          xcodebuild -project Fokus.xcodeproj -scheme Fokus -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 80
+
+      - name: Packa som .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Fokus.app Payload/
+          zip -qry Fokus.ipa Payload
+          ls -lh Fokus.ipa
+
+      - name: Spara som artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fokus-ipa
+          path: Fokus.ipa
+
+      - name: Publicera nedladdningslänk
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Fokus – senaste versionen
+          body: Ladda ner Fokus.ipa på iPhonen och öppna den i AltStore eller SideStore.
+          files: Fokus.ipa
+          make_latest: true
